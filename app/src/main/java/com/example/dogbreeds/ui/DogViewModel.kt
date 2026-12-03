@@ -59,8 +59,9 @@ class DogViewModel(private val repository: BreedRepository) : ViewModel() {
             _error.value = null
 
             val result = repository.refreshBreeds()
-            result.onFailure {
-                _error.value = "Нет подключения к сети. Проверьте интернет."
+            result.onFailure { throwable ->
+                val url = (throwable as? retrofit2.HttpException)?.response()?.raw()?.request?.url
+                _error.value = "Ошибка: ${throwable.message}\nURL: $url"
             }
 
             _isRefreshing.value = false
