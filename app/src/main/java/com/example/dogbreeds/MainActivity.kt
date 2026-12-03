@@ -4,44 +4,71 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.dogbreeds.ui.theme.DogBreedsTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import com.example.dogbreeds.di.AppDependencies
+import com.example.dogbreeds.ui.DogViewModel
+import com.example.dogbreeds.ui.screens.BreedDetailScreen
+import com.example.dogbreeds.ui.screens.BreedListScreen
+import com.example.dogbreeds.ui.screens.FavoritesScreen
+import kotlinx.serialization.Serializable
+
+@Serializable data object BreedListKey : NavKey
+@Serializable data class BreedDetailKey(val breedId: Int) : NavKey
+@Serializable data object FavoritesKey : NavKey
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DogBreedsTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            MaterialTheme {
+                DogBreedsApp()
             }
         }
     }
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
+fun DogBreedsApp() {
+    val viewModel: DogViewModel = viewModel(
+        factory = DogViewModel.provideFactory(AppDependencies.repository)
     )
-}
+    val backStack = rememberNavBackStack(BreedListKey)
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    DogBreedsTheme {
-        Greeting("Android")
-    }
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryProvider = { key ->
+            when (key) {
+                is BreedListKey -> NavEntry(key) {
+                    BreedListScreen(
+                        viewModel = viewModel,
+                        onBreedClick = { id -> backStack.add(BreedDetailKey(id)) },
+                        onNavigateFavorites = { backStack.add(FavoritesKey) }
+                    )
+                }
+                is BreedDetailKey -> NavEntry(key) {
+                    BreedDetailScreen(
+                        breedId = key.breedId,
+                        viewModel = viewModel,
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
+                is FavoritesKey -> NavEntry(key) {
+                    FavoritesScreen(
+                        viewModel = viewModel,
+                        onBreedClick = { id -> backStack.add(BreedDetailKey(id)) },
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
+                else -> error("Неизвестный маршрут: $key")
+            }
+        }
+    )
 }
